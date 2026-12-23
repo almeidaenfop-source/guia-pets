@@ -143,6 +143,16 @@ figure svg text{font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans
 @media(max-width:640px){.info-vars{grid-template-columns:1fr}.info-var svg{max-width:340px;margin:0 auto}.info-title{font-size:1.25rem}.info-panel{margin:10px;padding:10px}}
 @media(max-width:640px){body{font-size:17px}.do-dont{grid-template-columns:1fr}section.ch{padding:18px 16px}.clock{font-size:2.5rem}table{font-size:.92rem}th,td{padding:8px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+
+/* Auditoria 22/12/2026: busca em destaque apos o titulo */
+.guia-busca{margin:14px auto;max-width:920px;padding:0 14px}
+.guia-busca label{display:block;font-weight:700;margin-bottom:6px}
+.guia-busca input{width:100%;box-sizing:border-box;padding:14px 16px;font-size:1.05rem;border-radius:14px;border:2px solid rgba(255,255,255,.28);background:rgba(255,255,255,.08);color:inherit}
+.guia-busca input::placeholder{color:rgba(255,255,255,.55)}
+.guia-busca .res{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+.guia-busca .res button{text-align:left;padding:12px 14px;border-radius:12px;border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.07);color:inherit;font-size:1rem;cursor:pointer}
+.guia-busca .res .vazio{opacity:.75;padding:6px 2px}
+.busca-destaque{outline:3px solid #e8b93c!important;outline-offset:3px;border-radius:12px}
 </style>
 </head>
 <body>
@@ -170,6 +180,12 @@ figure svg text{font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans
 </header>
 
 <main>
+<div class="guia-busca" role="search">
+  <label for="guiaBusca">🔎 Buscar no guia</label>
+  <input id="guiaBusca" type="search" placeholder="Ex.: engasgo, chocolate, convulsão, sangramento, kit…" autocomplete="off" aria-label="Buscar no guia">
+  <div class="res" id="guiaBuscaResultados" aria-live="polite"></div>
+</div>
+
 <!-- ============ OPERACIONAL ============ -->
 <div class="panel on" id="panel-op" role="tabpanel">
   <div class="alert"><strong>Primeiro socorro não substitui o veterinário.</strong> Ele serve para ganhar minutos e chegar com o pet vivo ao atendimento. Em qualquer emergência: ligue para o seu veterinário ou hospital veterinário 24h e vá para lá. Para resgate (animal preso, em altura, em incêndio), ligue <strong>193 — Corpo de Bombeiros</strong>.</div>
@@ -1540,5 +1556,51 @@ figure svg text{font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans
 })();
 </script>
 <script>if('serviceWorker' in navigator){navigator.serviceWorker.register('./sw.js').catch(function(){});}</script>
+
+<script>
+/* Auditoria 22/12/2026: busca funcional no guia (sem acento, navega entre abas) */
+(function(){
+  "use strict";
+  var input=document.getElementById('guiaBusca');
+  var box=document.getElementById('guiaBuscaResultados');
+  if(!input||!box)return;
+  function norm(s){return (s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');}
+  var itens=[];
+  document.querySelectorAll('.panel h2, .panel h3').forEach(function(h,i){
+    var alvo=h.closest('section, .decide, .card')||h;
+    if(!alvo.id)alvo.id='busca-alvo-'+i;
+    var painel=h.closest('.panel');
+    itens.push({titulo:h.textContent.trim(),alvo:alvo,aba:painel?painel.id.replace('panel-',''):'op',
+      texto:norm(h.textContent+' '+alvo.textContent)});
+  });
+  input.addEventListener('input',function(){
+    var q=norm(input.value.trim());
+    box.innerHTML='';
+    if(q.length<2)return;
+    var termos=q.split(/\s+/);
+    var achados=itens.filter(function(it){
+      return termos.every(function(t){return it.texto.indexOf(t)!==-1;});
+    }).slice(0,12);
+    if(!achados.length){
+      var v=document.createElement('div');v.className='vazio';
+      v.textContent='Nada encontrado para “'+input.value.trim()+'”. Tente outra palavra, ex.: engasgo, calor, kit.';
+      box.appendChild(v);return;
+    }
+    achados.forEach(function(it){
+      var b=document.createElement('button');b.type='button';b.textContent=it.titulo;
+      b.addEventListener('click',function(){
+        var tab=document.querySelector('.tab[data-tab="'+it.aba+'"]');
+        if(tab)tab.click();
+        setTimeout(function(){
+          it.alvo.scrollIntoView({behavior:'smooth',block:'start'});
+          it.alvo.classList.add('busca-destaque');
+          setTimeout(function(){it.alvo.classList.remove('busca-destaque');},2600);
+        },80);
+      });
+      box.appendChild(b);
+    });
+  });
+})();
+</script>
 </body>
 </html>
